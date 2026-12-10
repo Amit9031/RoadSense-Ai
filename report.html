@@ -7,7 +7,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Leaflet CSS & JS for map picker -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
@@ -27,7 +26,7 @@
 
   <!-- Navigation Bar -->
   <header class="border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-50 px-4 py-3">
-    <div class="max-w-4xl mx-auto flex items-center justify-between">
+    <div class="max-w-5xl mx-auto flex items-center justify-between">
       <a href="index.html" class="flex items-center space-x-2.5">
         <div class="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white font-bold shadow-md">
           <i data-lucide="shield-alert" class="w-5 h-5"></i>
@@ -38,7 +37,7 @@
       <div class="flex items-center space-x-3">
         <a href="dashboard.html" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center space-x-1.5">
           <i data-lucide="map" class="w-3.5 h-3.5 text-sky-400"></i>
-          <span>View Public Hazard Map</span>
+          <span>View Authority Red-Zone Map</span>
         </a>
         <a href="index.html" class="text-xs text-slate-400 hover:text-white flex items-center">
           <i data-lucide="log-out" class="w-3.5 h-3.5 mr-1"></i> Exit
@@ -48,7 +47,7 @@
   </header>
 
   <!-- Main Container -->
-  <main class="max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-6 flex-1">
+  <main class="max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 flex-1">
     
     <!-- Header Banner -->
     <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-5 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -58,27 +57,33 @@
           Capture & Report Road Hazard
         </h1>
         <p class="text-xs text-slate-300 mt-1">
-          Take a photo of potholes, deep cracks, or waterlogging. AI will classify severity and place a red zone alert on the municipal map.
+          Capture or upload a road photo. YOLOv8 classifies the damage, Open-Meteo & OSM add environmental context, and reports within 15m auto-merge into Red Zones.
         </p>
       </div>
-      <div id="gpsStatusBadge" class="inline-flex items-center space-x-2 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-mono">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span id="gpsText">GPS: 23.9961°N, 85.3642°E (Locked)</span>
+      <div class="flex items-center space-x-2">
+        <div id="gpsStatusBadge" class="inline-flex items-center space-x-2 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs font-mono">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="gpsText">GPS: 23.9961°N, 85.3642°E</span>
+        </div>
+        <button onclick="locateMe()" class="text-xs bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-1.5 rounded-xl font-semibold flex items-center space-x-1 transition" title="Use browser GPS">
+          <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+          <span>Locate Me</span>
+        </button>
       </div>
     </div>
 
     <!-- 2-Step Card Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-      <!-- Step 1: Capture & Upload -->
+      <!-- Step 1: Capture & Manual Details -->
       <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-5 space-y-4 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between mb-3">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center">
               <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center mr-1.5 text-[11px]">1</span>
-              Photo of Hazard
+              Photo & Manual Details
             </span>
-            <span class="text-[11px] text-slate-400">JPG, PNG up to 10MB</span>
+            <span class="text-[11px] text-slate-400">Auto-compressed + EXIF stripped</span>
           </div>
 
           <!-- Upload Dropzone / Camera Box -->
@@ -90,38 +95,54 @@
                 <i data-lucide="camera" class="w-6 h-6"></i>
               </div>
               <p class="text-sm font-semibold text-slate-200">Tap to capture or upload photo</p>
-              <p class="text-xs text-slate-400">Automatic EXIF extraction & sanitization</p>
+              <p class="text-xs text-slate-400">Supports rear smartphone camera & desktop files</p>
             </div>
 
-            <!-- Preview Image & Bounding Box Layer -->
+            <!-- Preview Image & Dynamic Bounding Box Overlay -->
             <div id="previewContainer" class="hidden absolute inset-0 w-full h-full">
               <img id="previewImg" src="" alt="Hazard Preview" class="w-full h-full object-cover rounded-xl" />
-              <div id="aiBoundingBox" class="hidden absolute border-2 border-red-500 bg-red-500/20 rounded shadow-lg pointer-events-none flex items-start p-1 text-[10px] font-mono text-white font-bold">
-                <span class="bg-red-600 px-1.5 py-0.5 rounded shadow">Pothole (92%)</span>
-              </div>
+              <div id="bboxLayer" class="absolute inset-0 pointer-events-none"></div>
             </div>
           </div>
 
           <!-- Sample Photo Quick Fill Buttons -->
-          <div class="mt-3 flex items-center space-x-2">
-            <span class="text-[11px] text-slate-400">Try sample:</span>
-            <button onclick="loadSample('pothole')" class="text-[11px] bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-1 rounded-lg">Severe Pothole</button>
-            <button onclick="loadSample('crack')" class="text-[11px] bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-1 rounded-lg">Alligator Crack</button>
-            <button onclick="loadSample('waterlog')" class="text-[11px] bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-1 rounded-lg">Waterlogged Road</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] text-slate-400">Load real sample:</span>
+            <button type="button" onclick="loadSample('pothole')" class="text-[11px] bg-slate-700 hover:bg-slate-600 text-slate-200 px-2.5 py-1 rounded-lg">Pothole Sample</button>
+            <button type="button" onclick="loadSample('cluster')" class="text-[11px] bg-slate-700 hover:bg-slate-600 text-slate-200 px-2.5 py-1 rounded-lg">Multi-Pothole Sample</button>
+          </div>
+
+          <!-- Manual Override & Citizen Notes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-400 mb-1">Damage Type (Optional Override)</label>
+              <select id="manualClass" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="">Auto-detect via YOLOv8</option>
+                <option value="pothole">Pothole</option>
+                <option value="alligator_crack">Alligator Crack</option>
+                <option value="longitudinal_crack">Longitudinal Crack</option>
+                <option value="waterlogging">Waterlogging</option>
+                <option value="ravelling_rutting">Ravelling / Rutting</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-400 mb-1">Citizen Note</label>
+              <input id="citizenNotes" type="text" placeholder="e.g., Near hospital emergency gate" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
           </div>
         </div>
 
         <!-- Action Button -->
         <button id="btnAnalyze" onclick="runAIAnalysis()" class="w-full bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white font-bold py-2.5 rounded-xl shadow-lg shadow-sky-500/20 flex items-center justify-center space-x-2 transition disabled:opacity-50">
           <i data-lucide="cpu" class="w-4 h-4"></i>
-          <span>Run YOLOv8 AI Analysis</span>
+          <span>Run YOLOv8 & Log Red Zone</span>
         </button>
       </div>
 
-      <!-- Step 2: AI Result & Contextual Risk Score -->
+      <!-- Step 2: AI Result, Contextual Risk Score & Map Pin -->
       <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-5 space-y-4 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between mb-3">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center">
               <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mr-1.5 text-[11px]">2</span>
               Risk Evaluation & Context
@@ -130,9 +151,9 @@
           </div>
 
           <!-- Analysis Breakdown Box -->
-          <div class="space-y-3 bg-slate-900/60 border border-slate-700/80 rounded-xl p-4 text-xs font-mono">
+          <div class="space-y-2.5 bg-slate-900/60 border border-slate-700/80 rounded-xl p-4 text-xs font-mono">
             <div class="flex justify-between items-center pb-2 border-b border-slate-800">
-              <span class="text-slate-400">Hazard Type:</span>
+              <span class="text-slate-400">Hazard Class:</span>
               <span id="resHazardType" class="text-white font-bold font-sans text-sm">--</span>
             </div>
             <div class="flex justify-between items-center pb-2 border-b border-slate-800">
@@ -140,12 +161,16 @@
               <span id="resConfidence" class="text-sky-400 font-bold">--</span>
             </div>
             <div class="flex justify-between items-center pb-2 border-b border-slate-800">
-              <span class="text-slate-400">Open-Meteo 24hr Rain:</span>
-              <span id="resRain" class="text-amber-400">18.4 mm (Scouring Risk)</span>
+              <span class="text-slate-400">Open-Meteo 24h Rain:</span>
+              <span id="resRain" class="text-amber-400">--</span>
             </div>
             <div class="flex justify-between items-center pb-2 border-b border-slate-800">
-              <span class="text-slate-400">Critical Infrastructure:</span>
-              <span id="resPoi" class="text-emerald-400">180m from Sadar Hospital</span>
+              <span class="text-slate-400">Nearest School/Hospital:</span>
+              <span id="resPoi" class="text-emerald-400 text-right max-w-[58%] truncate">--</span>
+            </div>
+            <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+              <span class="text-slate-400">Predicted Road Life:</span>
+              <span id="resRul" class="text-slate-200">--</span>
             </div>
             <div class="flex justify-between items-center pt-1">
               <span class="text-slate-300 font-bold">Calculated Risk Score:</span>
@@ -153,28 +178,62 @@
             </div>
           </div>
 
-          <!-- Micro Location Map -->
-          <div class="mt-3">
-            <div class="text-[11px] text-slate-400 mb-1 flex items-center">
-              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-400 mr-1"></i> Hazard Pin on Map:
+          <!-- Interactive GPS Pin Map -->
+          <div>
+            <div class="text-[11px] text-slate-400 mb-1 flex items-center justify-between">
+              <span class="flex items-center"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-red-400 mr-1"></i> Drag pin or click map to refine GPS:</span>
+              <span id="clusterMergeNote" class="text-[10px] text-sky-400 font-mono"></span>
             </div>
-            <div id="miniMap" class="w-full h-28 rounded-xl border border-slate-700 overflow-hidden"></div>
+            <div id="miniMap" class="w-full h-32 rounded-xl border border-slate-700 overflow-hidden"></div>
           </div>
         </div>
 
-        <!-- Submit Button -->
-        <button id="btnSubmit" onclick="submitFinalReport()" disabled class="w-full bg-slate-700 text-slate-400 cursor-not-allowed font-bold py-2.5 rounded-xl flex items-center justify-center space-x-2 transition">
-          <i data-lucide="send" class="w-4 h-4"></i>
-          <span>Submit & Mark Red Zone</span>
-        </button>
+        <!-- Go to Dashboard Button -->
+        <a id="btnViewMap" href="dashboard.html" class="w-full bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl flex items-center justify-center space-x-2 transition hover:bg-slate-600">
+          <i data-lucide="map-pinned" class="w-4 h-4"></i>
+          <span>Open Authority Red-Zone Map</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- AI Hazard Narrative & PWD Complaint Draft (Visible after analysis) -->
+    <div id="aiNarrativePanel" class="hidden bg-slate-800/70 border border-slate-700 rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white flex items-center space-x-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-sky-400"></i>
+          <span>AI Hazard Analysis, Safety Advisory & Ready PWD Complaint</span>
+        </h2>
+        <span id="nlpEngineTag" class="text-[10px] font-mono bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded-full"></span>
       </div>
 
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="space-y-3">
+          <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3.5">
+            <div class="font-bold text-sky-400 uppercase text-[10px] tracking-wider mb-1">Hazard Description</div>
+            <p id="aiDescriptionText" class="text-slate-200 leading-relaxed"></p>
+          </div>
+          <div class="bg-amber-950/30 border border-amber-500/30 rounded-xl p-3.5">
+            <div class="font-bold text-amber-400 uppercase text-[10px] tracking-wider mb-1">Commuter Safety Advisory</div>
+            <p id="aiAdvisoryText" class="text-amber-100 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-bold text-emerald-400 uppercase text-[10px] tracking-wider">Ready-to-Send PWD Complaint</span>
+              <button onclick="copyComplaint()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded border border-slate-600">Copy Text</button>
+            </div>
+            <pre id="aiComplaintText" class="text-[11px] font-mono text-slate-300 whitespace-pre-wrap leading-relaxed"></pre>
+          </div>
+        </div>
+      </div>
     </div>
 
   </main>
 
   <footer class="border-t border-slate-800 bg-slate-950 py-3 px-4 text-center text-xs text-slate-500">
-    RoadSense AI • Built with Open-Source Tech (YOLOv8, Leaflet, Open-Meteo, FastAPI)
+    RoadSense AI • Built with Open-Source Tech (YOLOv8, Leaflet, Open-Meteo, Overpass OSM, FastAPI, SQLite)
   </footer>
 
   <script>
@@ -184,153 +243,188 @@
     let currentLat = 23.9961;
     let currentLng = 85.3642;
     let hasImage = false;
+    let selectedFile = null;
 
-    // Initialize Leaflet Mini Map
+    function updateCoords(lat, lng, label = 'Locked') {
+      currentLat = Number(lat);
+      currentLng = Number(lng);
+      document.getElementById('gpsText').innerText = `GPS: ${currentLat.toFixed(4)}°N, ${currentLng.toFixed(4)}°E (${label})`;
+      if (marker && map) {
+        marker.setLatLng([currentLat, currentLng]);
+        map.panTo([currentLat, currentLng]);
+      }
+    }
+
+    function locateMe() {
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported by your browser.');
+        return;
+      }
+      document.getElementById('gpsText').innerText = 'Acquiring GPS...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => updateCoords(pos.coords.latitude, pos.coords.longitude, 'Live GPS'),
+        () => updateCoords(23.9961, 85.3642, 'Pilot Default'),
+        { enableHighAccuracy: true, timeout: 5000 }
+      );
+    }
+
     function initMap() {
       map = L.map('miniMap', { zoomControl: false }).setView([currentLat, currentLng], 14);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap'
       }).addTo(map);
-      marker = L.marker([currentLat, currentLng]).addTo(map);
+      marker = L.marker([currentLat, currentLng], { draggable: true }).addTo(map);
+      marker.on('dragend', (e) => {
+        const pos = e.target.getLatLng();
+        updateCoords(pos.lat, pos.lng, 'Pinned');
+      });
+      map.on('click', (e) => {
+        updateCoords(e.latlng.lat, e.latlng.lng, 'Pinned');
+      });
     }
     window.onload = initMap;
-
-    let selectedFile = null;
 
     function triggerFileInput() {
       document.getElementById('imageInput').click();
     }
 
-    function previewImage(event) {
-      const file = event.target.files[0];
-      if (file) {
-        selectedFile = file;
+    function compressImageFile(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
         const reader = new FileReader();
-        reader.onload = function(e) {
-          showPreview(e.target.result);
+        reader.onload = (e) => {
+          img.onload = () => {
+            const maxDim = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const scale = maxDim / Math.max(w, h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            canvas.toBlob((blob) => {
+              resolve(new File([blob], file.name || 'hazard.jpg', { type: 'image/jpeg' }));
+            }, 'image/jpeg', 0.9);
+          };
+          img.src = e.target.result;
         };
         reader.readAsDataURL(file);
+      });
+    }
+
+    async function previewImage(event) {
+      const file = event.target.files[0];
+      if (file) {
+        selectedFile = await compressImageFile(file);
+        const reader = new FileReader();
+        reader.onload = (e) => showPreview(e.target.result);
+        reader.readAsDataURL(selectedFile);
       }
     }
 
     function showPreview(src) {
       hasImage = true;
       document.getElementById('uploadPrompt').classList.add('hidden');
-      const previewContainer = document.getElementById('previewContainer');
-      previewContainer.classList.remove('hidden');
+      document.getElementById('previewContainer').classList.remove('hidden');
       document.getElementById('previewImg').src = src;
-      document.getElementById('aiBoundingBox').classList.add('hidden');
+      document.getElementById('bboxLayer').innerHTML = '';
       document.getElementById('aiStatusPill').innerText = 'Ready to Analyze';
       document.getElementById('aiStatusPill').className = 'text-[10px] bg-sky-500/20 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-full font-mono';
     }
 
     async function loadSample(type) {
-      let sampleUrl = '';
-      if (type === 'pothole') {
-        sampleUrl = '/static/samples/sample-inference-01.png';
-      } else if (type === 'crack') {
-        sampleUrl = 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=800&auto=format&fit=crop&q=60';
-      } else {
-        sampleUrl = 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?w=800&auto=format&fit=crop&q=60';
-      }
+      const sampleUrl = type === 'cluster'
+        ? '/static/predictions/sample_2/0215_jpg.rf.91b09d1fdcfa5d2214cd220bc4859614.jpg'
+        : '/static/samples/sample-inference-01.png';
       showPreview(sampleUrl);
-
-      // Fetch sample as blob for actual backend upload
-      try {
-        const resp = await fetch(sampleUrl);
-        const blob = await resp.blob();
-        selectedFile = new File([blob], `${type}_sample.jpg`, { type: 'image/jpeg' });
-      } catch (e) {
-        console.warn('Sample blob conversion skipped:', e);
-      }
+      const resp = await fetch(sampleUrl);
+      const blob = await resp.blob();
+      selectedFile = new File([blob], `${type}_sample.jpg`, { type: 'image/jpeg' });
     }
 
     async function runAIAnalysis() {
-      if (!hasImage) {
-        alert('Please capture or select an image first.');
+      if (!hasImage || !selectedFile) {
+        alert('Please capture or select a road image first.');
         return;
       }
 
       const btn = document.getElementById('btnAnalyze');
-      btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Running YOLOv8 & Weather Risk Scorer...</span>`;
+      btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Running YOLOv8 + Open-Meteo + Overpass...</span>`;
       btn.disabled = true;
       lucide.createIcons();
 
       try {
         const formData = new FormData();
-        if (selectedFile) {
-          formData.append('image', selectedFile);
-        } else {
-          // create fallback dummy blob from current image
-          const resp = await fetch(document.getElementById('previewImg').src);
-          const blob = await resp.blob();
-          formData.append('image', blob, 'capture.jpg');
-        }
+        formData.append('image', selectedFile);
         formData.append('latitude', currentLat);
         formData.append('longitude', currentLng);
+        formData.append('notes', document.getElementById('citizenNotes').value || '');
+        formData.append('manual_class', document.getElementById('manualClass').value || '');
 
-        const response = await fetch('/api/v1/detect', {
-          method: 'POST',
-          body: formData
-        });
-
+        const response = await fetch('/api/v1/detect', { method: 'POST', body: formData });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
 
-        // Show bounding box
-        const bbox = document.getElementById('aiBoundingBox');
-        bbox.classList.remove('hidden');
-
-        if (data.detections && data.detections.length > 0) {
-          const firstDet = data.detections[0];
-          bbox.style.top = '30%';
-          bbox.style.left = '25%';
-          bbox.style.width = '45%';
-          bbox.style.height = '40%';
-          bbox.innerHTML = `<span class="bg-red-600 px-1.5 py-0.5 rounded shadow">${firstDet.class.toUpperCase()} (${Math.round(firstDet.confidence * 100)}%)</span>`;
+        // Render annotated image from server
+        if (data.annotated_image_url) {
+          document.getElementById('previewImg').src = data.annotated_image_url + '?t=' + Date.now();
         }
 
-        // Fill stats from real inference
-        document.getElementById('resHazardType').innerText = data.dominant_class.toUpperCase() + ' (Distress)';
-        document.getElementById('resConfidence').innerText = `${Math.round(data.confidence * 100)}% (YOLOv8)`;
+        // Fill contextual & risk metrics
+        document.getElementById('resHazardType').innerText = data.dominant_class.replace(/_/g, ' ').toUpperCase();
+        document.getElementById('resConfidence').innerText = `${Math.round(data.confidence * 100)}% (${data.auto_detected ? 'YOLOv8s' : 'Manual Assisted'})`;
         document.getElementById('resRain').innerText = `${data.context.rainfall_24h_mm} mm (Open-Meteo)`;
         document.getElementById('resPoi').innerText = data.context.poi_proximity;
-        
-        const scoreBadge = document.getElementById('resScoreBadge');
+
         const r = data.risk_assessment;
-        scoreBadge.className = `px-2.5 py-1 rounded text-xs font-bold bg-${r.level === 'CRITICAL' ? 'red' : 'amber'}-500/20 text-${r.level === 'CRITICAL' ? 'red' : 'amber'}-400 border border-${r.level === 'CRITICAL' ? 'red' : 'amber'}-500/40 animate-pulse`;
+        document.getElementById('resRul').innerText = `${r.predicted_rul_months} Months (${r.recommended_sla})`;
+
+        const scoreBadge = document.getElementById('resScoreBadge');
+        const badgeStyle = r.level === 'CRITICAL'
+          ? 'bg-red-500/20 text-red-400 border border-red-500/40 animate-pulse'
+          : (r.level === 'HIGH' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40' : 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/40');
+        scoreBadge.className = `px-2.5 py-1 rounded text-xs font-bold ${badgeStyle}`;
         scoreBadge.innerText = `${r.score} / 100 (${r.level})`;
 
-        document.getElementById('aiStatusPill').innerText = `Graded: ${r.level}`;
-        document.getElementById('aiStatusPill').className = `text-[10px] bg-${r.level === 'CRITICAL' ? 'red' : 'amber'}-500/20 text-${r.level === 'CRITICAL' ? 'red' : 'amber'}-400 border border-${r.level === 'CRITICAL' ? 'red' : 'amber'}-500/30 px-2 py-0.5 rounded-full font-mono`;
+        document.getElementById('aiStatusPill').innerText = `Logged: ${r.cluster_id}`;
+        document.getElementById('aiStatusPill').className = `text-[10px] px-2 py-0.5 rounded-full font-mono ${badgeStyle}`;
 
-        btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-emerald-400"></i><span>Inference Complete</span>`;
+        document.getElementById('clusterMergeNote').innerText = data.merged_into_existing_cluster
+          ? `Merged into ${r.cluster_id} (${r.report_count} reports)`
+          : `New Cluster ${r.cluster_id} saved`;
+
+        // Populate AI Narrative Panel
+        if (data.ai_analysis) {
+          document.getElementById('aiNarrativePanel').classList.remove('hidden');
+          document.getElementById('nlpEngineTag').innerText = data.ai_analysis.engine;
+          document.getElementById('aiDescriptionText').innerText = data.ai_analysis.description;
+          document.getElementById('aiAdvisoryText').innerText = data.ai_analysis.safety_advisory;
+          document.getElementById('aiComplaintText').innerText = data.ai_analysis.complaint_draft;
+        }
+
+        const btnMap = document.getElementById('btnViewMap');
+        btnMap.className = 'w-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold py-2.5 rounded-xl shadow-lg shadow-red-500/25 flex items-center justify-center space-x-2 transition';
+        btnMap.innerHTML = `<i data-lucide="map-pinned" class="w-4 h-4"></i><span>Red Zone Saved — View Live on Authority Map</span>`;
+
+        btn.innerHTML = `<i data-lucide="check" class="w-4 h-4 text-emerald-400"></i><span>Analyzed & Logged to Database</span>`;
         btn.disabled = false;
-
-        // Enable submit button
-        const btnSubmit = document.getElementById('btnSubmit');
-        btnSubmit.disabled = false;
-        btnSubmit.className = 'w-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-bold py-2.5 rounded-xl shadow-lg shadow-red-500/25 flex items-center justify-center space-x-2 transition cursor-pointer';
-
         lucide.createIcons();
-
       } catch (err) {
-        console.error('Inference error:', err);
-        // Fallback to local prediction display
-        document.getElementById('resHazardType').innerText = 'Severe Pothole Cluster';
-        document.getElementById('resConfidence').innerText = '93.6% (YOLOv8s)';
-        document.getElementById('resRain').innerText = '18.4 mm (Open-Meteo)';
-        document.getElementById('resPoi').innerText = '140m to Sadar Hospital (Critical)';
-        const scoreBadge = document.getElementById('resScoreBadge');
-        scoreBadge.className = 'px-2.5 py-1 rounded text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/40 animate-pulse';
-        scoreBadge.innerText = '86.4 / 100 (CRITICAL)';
-        document.getElementById('btnSubmit').disabled = false;
+        alert('Analysis failed: ' + err.message);
+        btn.innerHTML = `<i data-lucide="cpu" class="w-4 h-4"></i><span>Run YOLOv8 & Log Red Zone</span>`;
         btn.disabled = false;
+        lucide.createIcons();
       }
     }
 
-    function submitFinalReport() {
-      alert('Report Submitted! Hazard marked as a CRITICAL RED ZONE on the municipal authority dashboard. Alert sent to PWD engineer.');
-      window.location.href = 'dashboard.html';
+    function copyComplaint() {
+      const txt = document.getElementById('aiComplaintText').innerText;
+      navigator.clipboard.writeText(txt);
+      alert('PWD complaint letter copied to clipboard.');
     }
   </script>
 </body>

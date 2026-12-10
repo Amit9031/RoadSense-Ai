@@ -17,7 +17,10 @@ __pycache__/
 pothole_repo/
 hf_dataset/
 
-# Runtime uploads & label caches
+# Runtime uploads, generated PDFs, local DB & label caches
 uploads/
+static/uploads/
+static/work_orders/
+roadsense.db
 *.cache
 .cache/
