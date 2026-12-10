@@ -1,0 +1,23 @@
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS & Editor files
+.DS_Store
+.vscode/
+.idea/
+
+# External cloned helper repos & raw LFS mirror
+pothole_repo/
+hf_dataset/
+
+# Runtime uploads & label caches
+uploads/
+*.cache
+.cache/

@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RoadSense AI — Municipal Authority & PWD Command Center</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .leaflet-popup-content-wrapper {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 12px;
+    }
+    .leaflet-popup-tip {
+      background: #0f172a;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50 px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <a href="index.html" class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center text-white shadow-md">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="font-extrabold text-base tracking-tight text-white">RoadSense AI</span>
+            <span class="text-[11px] text-slate-400 block -mt-1 font-mono">Hazaribagh PWD & Municipal Triage</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Quick Action Stats -->
+      <div class="hidden md:flex items-center space-x-6 text-xs">
+        <div class="flex items-center space-x-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+          <span class="text-slate-300">Critical Red Zones: <strong class="text-red-400">7 Locations</strong></span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span class="text-slate-300">High Risk: <strong class="text-amber-400">12 Locations</strong></span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span class="text-slate-300">Avg Road-Life: <strong class="text-emerald-400">14.2 Mos</strong></span>
+        </div>
+      </div>
+
+      <!-- User & Nav Buttons -->
+      <div class="flex items-center space-x-3">
+        <a href="report.html" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition">
+          <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+          <span>New Citizen Report</span>
+        </a>
+        <a href="index.html" class="text-xs text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800 border border-slate-700">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Split Layout -->
+  <div class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- Left 8 Cols: Map View & Legend -->
+    <div class="lg:col-span-8 flex flex-col bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl relative min-h-[500px]">
+      
+      <!-- Map Filter Bar -->
+      <div class="p-3 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 z-10">
+        <div class="flex items-center space-x-2 text-xs">
+          <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px]">Filter Zones:</span>
+          <button onclick="filterMap('ALL')" id="filterAll" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-medium text-xs">All</button>
+          <button onclick="filterMap('CRITICAL')" id="filterCrit" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-red-950 text-red-400 font-medium text-xs border border-red-900/50">Critical (75-100)</button>
+          <button onclick="filterMap('HIGH')" id="filterHigh" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-950 text-amber-400 font-medium text-xs border border-amber-900/50">High (45-74)</button>
+          <button onclick="filterMap('MODERATE')" id="filterMod" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-yellow-950 text-yellow-400 font-medium text-xs border border-yellow-900/50">Moderate (0-44)</button>
+        </div>
+
+        <div class="text-[11px] font-mono text-slate-400 flex items-center">
+          <i data-lucide="cloud-rain" class="w-3.5 h-3.5 mr-1 text-sky-400"></i>
+          Hazaribagh Rain: <span class="text-white ml-1 font-bold">18.4 mm/24h</span>
+        </div>
+      </div>
+
+      <!-- Map Canvas -->
+      <div id="authorityMap" class="flex-1 w-full h-full min-h-[460px]"></div>
+
+      <!-- Floating Map Legend -->
+      <div class="absolute bottom-4 left-4 z-[400] bg-slate-950/90 border border-slate-800 p-3 rounded-xl shadow-lg backdrop-blur text-[11px] space-y-1.5">
+        <div class="font-bold text-slate-300 text-xs mb-1">Risk Grading Scale</div>
+        <div class="flex items-center space-x-2">
+          <span class="w-3.5 h-3.5 rounded-full bg-red-600 border border-red-300"></span>
+          <span class="text-slate-300">Critical (&gt; 75) — 48h Repair SLA</span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="w-3.5 h-3.5 rounded-full bg-amber-500 border border-amber-300"></span>
+          <span class="text-slate-300">High (45–74) — 7 Day SLA</span>
+        </div>
+        <div class="flex items-center space-x-2">
+          <span class="w-3.5 h-3.5 rounded-full bg-yellow-400 border border-yellow-200"></span>
+          <span class="text-slate-300">Moderate (&lt; 45) — Cyclical</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right 4 Cols: Triage List & Ready-to-Send Alerts -->
+    <div class="lg:col-span-4 flex flex-col space-y-4">
+      
+      <!-- Card 1: Alert Dispatch Box -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-white flex items-center">
+            <i data-lucide="send" class="w-4 h-4 text-sky-400 mr-1.5"></i>
+            Authority Alert Generator
+          </h2>
+          <span class="text-[10px] font-mono bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded">Action Required</span>
+        </div>
+        <p class="text-xs text-slate-400 mb-3">
+          Prepare official maintenance work order digest for top prioritized blackspots.
+        </p>
+
+        <button onclick="dispatchAlertDigest()" class="w-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center space-x-2 transition shadow-lg shadow-red-600/30">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span>Send Work Orders to PWD Chief</span>
+        </button>
+      </div>
+
+      <!-- Card 2: Priority Hazard Queue -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">
+            Prioritised Hazard Queue (Top 4)
+          </h3>
+          <span class="text-[10px] text-slate-400 font-mono">Sorted by RSI</span>
+        </div>
+
+        <div class="space-y-2.5 flex-1 overflow-y-auto max-h-[380px] pr-1">
+          
+          <!-- Item 1 -->
+          <div onclick="focusHazard(23.9961, 85.3642)" class="p-3 bg-slate-800/80 hover:bg-slate-800 border-l-4 border-red-500 rounded-r-xl cursor-pointer transition">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs text-white">Main Road (Near Sadar Hospital)</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-400">Score: 86.4</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Deep Pothole Cluster • 4 Reports • Near Emergency Ward</p>
+            <div class="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span>RUL: <strong class="text-red-400">2.1 Mos</strong></span>
+              <span class="text-sky-400 underline">Locate on Map</span>
+            </div>
+          </div>
+
+          <!-- Item 2 -->
+          <div onclick="focusHazard(23.9850, 85.3520)" class="p-3 bg-slate-800/80 hover:bg-slate-800 border-l-4 border-red-500 rounded-r-xl cursor-pointer transition">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs text-white">Matwari Chowk Junction</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-400">Score: 78.9</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Alligator Cracking + Waterlogging • 3 Reports</p>
+            <div class="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span>RUL: <strong class="text-amber-400">4.5 Mos</strong></span>
+              <span class="text-sky-400 underline">Locate on Map</span>
+            </div>
+          </div>
+
+          <!-- Item 3 -->
+          <div onclick="focusHazard(24.0120, 85.3780)" class="p-3 bg-slate-800/80 hover:bg-slate-800 border-l-4 border-amber-500 rounded-r-xl cursor-pointer transition">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs text-white">NH-33 Bypass Service Lane</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400">Score: 64.2</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Ravelling & Rutting • High Heavy Vehicle Load</p>
+            <div class="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span>RUL: <strong class="text-amber-400">8.3 Mos</strong></span>
+              <span class="text-sky-400 underline">Locate on Map</span>
+            </div>
+          </div>
+
+          <!-- Item 4 -->
+          <div onclick="focusHazard(23.9780, 85.3450)" class="p-3 bg-slate-800/80 hover:bg-slate-800 border-l-4 border-yellow-500 rounded-r-xl cursor-pointer transition">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs text-white">Lake Road Residential Sector</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-yellow-500/20 text-yellow-400">Score: 38.5</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Minor Surface Crack • Low Traffic Speed</p>
+            <div class="mt-2 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span>RUL: <strong class="text-emerald-400">18.0 Mos</strong></span>
+              <span class="text-sky-400 underline">Locate on Map</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    let map;
+    const hazards = [
+      {
+        id: 1,
+        name: "Main Road (Near Sadar Hospital)",
+        lat: 23.9961,
+        lng: 85.3642,
+        level: "CRITICAL",
+        score: 86.4,
+        type: "Pothole Cluster",
+        reports: 4,
+        color: "#dc2626",
+        radius: 28,
+        rul: "2.1 Months"
+      },
+      {
+        id: 2,
+        name: "Matwari Chowk Junction",
+        lat: 23.9850,
+        lng: 85.3520,
+        level: "CRITICAL",
+        score: 78.9,
+        type: "Alligator Cracking + Waterlogging",
+        reports: 3,
+        color: "#dc2626",
+        radius: 24,
+        rul: "4.5 Months"
+      },
+      {
+        id: 3,
+        name: "NH-33 Bypass Service Lane",
+        lat: 24.0120,
+        lng: 85.3780,
+        level: "HIGH",
+        score: 64.2,
+        type: "Ravelling & Rutting",
+        reports: 2,
+        color: "#f59e0b",
+        radius: 20,
+        rul: "8.3 Months"
+      },
+      {
+        id: 4,
+        name: "Lake Road Residential Sector",
+        lat: 23.9780,
+        lng: 85.3450,
+        level: "MODERATE",
+        score: 38.5,
+        type: "Minor Surface Crack",
+        reports: 1,
+        color: "#facc15",
+        radius: 14,
+        rul: "18.0 Months"
+      }
+    ];
+
+    let layerGroup;
+
+    function initAuthorityMap() {
+      map = L.map('authorityMap').setView([23.9930, 85.3600], 13);
+      
+      // OpenStreetMap Tiles
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      layerGroup = L.layerGroup().addTo(map);
+      renderMarkers('ALL');
+    }
+
+    function renderMarkers(filter) {
+      layerGroup.clearLayers();
+
+      hazards.forEach(h => {
+        if (filter !== 'ALL' && h.level !== filter) return;
+
+        const circle = L.circleMarker([h.lat, h.lng], {
+          color: h.color,
+          fillColor: h.color,
+          fillOpacity: 0.6,
+          radius: h.radius / 1.5,
+          weight: 2
+        });
+
+        circle.bindPopup(`
+          <div class="p-1 space-y-1.5 text-xs">
+            <div class="font-bold text-sm text-white">${h.name}</div>
+            <div class="flex items-center space-x-2">
+              <span class="px-2 py-0.5 rounded font-bold text-[10px]" style="background:${h.color}33; color:${h.color}">${h.level} (${h.score})</span>
+              <span class="text-slate-400 font-mono">${h.reports} reports</span>
+            </div>
+            <div class="text-slate-300"><strong>Type:</strong> ${h.type}</div>
+            <div class="text-slate-300"><strong>Predicted Remaining Life:</strong> <span class="text-amber-400 font-bold">${h.rul}</span></div>
+            <div class="pt-1 border-t border-slate-700 flex justify-between items-center text-[10px]">
+              <span class="text-slate-400">Lat: ${h.lat}, Lon: ${h.lng}</span>
+              <button onclick="alert('Work Order #RS-${h.id} dispatched to field crew!')" class="bg-red-600 hover:bg-red-500 text-white font-bold px-2 py-0.5 rounded">Dispatch Repair</button>
+            </div>
+          </div>
+        `);
+
+        circle.addTo(layerGroup);
+      });
+    }
+
+    function filterMap(level) {
+      renderMarkers(level);
+      const buttons = {
+        'ALL': document.getElementById('filterAll'),
+        'CRITICAL': document.getElementById('filterCrit'),
+        'HIGH': document.getElementById('filterHigh'),
+        'MODERATE': document.getElementById('filterMod')
+      };
+      Object.keys(buttons).forEach(k => {
+        if (k === level) {
+          buttons[k].className = "px-2.5 py-1 rounded-lg bg-sky-600 text-white font-medium text-xs";
+        } else {
+          buttons[k].className = "px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-medium text-xs border border-slate-700";
+        }
+      });
+    }
+
+    function focusHazard(lat, lng) {
+      map.setView([lat, lng], 15);
+    }
+
+    function dispatchAlertDigest() {
+      alert("Official PWD Alert Summary Generated!\n\n• Target: Chief Engineer, Hazaribagh PWD & Municipal Corp\n• Format: Priority Work-Order Digest (PDF & Email)\n• Attached: 2 Critical Red Zones (<48h SLA) with GPS coordinates and AI distress evidence.");
+    }
+
+    window.onload = initAuthorityMap;
+  </script>
+</body>
+</html>
